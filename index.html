@@ -126,6 +126,43 @@
     animation: pop-in .45s cubic-bezier(.2, 2, .4, 1);
   }
 
+  /* ===== にがて問題コーナー & テストステージ ===== */
+  .nigate-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 18px auto 0; width: 100%; max-width: 440px;
+    background: linear-gradient(135deg, #FF9F5A, #FF6FA5);
+    border: none; border-bottom: 4px solid #D6497F; border-radius: 18px;
+    color: #fff; font-family: inherit; font-weight: bold; font-size: 17px;
+    padding: 14px 18px; cursor: pointer; box-shadow: var(--shadow); transition: transform .08s;
+  }
+  .nigate-btn:active { transform: translateY(3px); }
+  .nigate-count { background: #fff; color: var(--pink-dark); border-radius: 999px; padding: 2px 12px; font-size: 14px; }
+  .test-card {
+    display: block; margin: 14px auto 0; width: 100%; max-width: 440px; border-radius: 20px;
+    padding: 16px; text-align: center; font-family: inherit; font-weight: bold; border: none;
+  }
+  .test-card.teaser {
+    background: #F1EADB; color: var(--ink-soft); border: 3px dashed #CBBBA0;
+    cursor: default; font-size: 14px; line-height: 1.7;
+  }
+  .test-card.boss {
+    background: linear-gradient(135deg, #4A3B72, #7C5EC4); color: #fff; font-size: 19px;
+    border-bottom: 5px solid #2E2350; cursor: pointer;
+    animation: boss-glow 1.2s ease infinite alternate;
+  }
+  .test-card.boss:active { transform: translateY(3px); }
+  @keyframes boss-glow {
+    from { box-shadow: 0 0 10px rgba(255, 200, 61, .45); transform: scale(1); }
+    to { box-shadow: 0 0 26px rgba(255, 200, 61, .95); transform: scale(1.02); }
+  }
+  .certificate {
+    border: 6px double var(--star); border-radius: 14px; background: #FFFDF5;
+    padding: 24px 14px; margin: 16px auto; max-width: 460px;
+  }
+  .certificate .cert-title { font-size: 26px; font-weight: bold; color: #B8860B; letter-spacing: 6px; }
+  .certificate .cert-body { font-size: 17px; font-weight: bold; margin: 12px 0; line-height: 2; }
+  .certificate .cert-master { font-size: 23px; color: var(--primary-dark); }
+
   /* ===== クイズ画面 ===== */
   .quiz-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-right: 48px; }
   .back-btn {
@@ -252,7 +289,7 @@
 
   /* けっか画面 */
   .result-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); padding: 30px 20px; text-align: center; margin-top: 30px; }
-  .result-stars { font-size: 44px; letter-spacing: 4px; margin: 14px 0; }
+  .result-stars { font-size: 44px; letter-spacing: 4px; margin: 14px 0; color: var(--star); }
   .result-msg { font-size: 22px; font-weight: bold; color: var(--primary-dark); }
   .result-btns { display: flex; justify-content: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
 
@@ -356,23 +393,52 @@ function toggleSound(btn) {
   if (soundOn) playSound('tap');
 }
 
-/* ---------- 記録 (がんばりスター) ---------- */
-function loadStars() {
-  try { return JSON.parse(localStorage.getItem('kazu1000-stars') || '{}'); } catch (e) { return {}; }
-}
-function saveBest(modeId, stars) {
-  const rec = loadStars();
-  if ((rec[modeId] || 0) < stars) { rec[modeId] = stars; localStorage.setItem('kazu1000-stars', JSON.stringify(rec)); }
-}
+/* ---------- セーブデータ (v2: 1キーに統合) ----------
+   kazu1000-save = {
+     v: 2,
+     rating: { modeId: 0〜5 },   // 各ステージのクリア度(★)。5 = ノーミス
+     cleared: [modeId, ...],     // ステージ解放用のクリア記録
+     nigate: [{key, modeId, q}], // にがて問題(まちがえた問題データ)
+     testRevealed: bool          // まとめテスト出現ずみか
+   } ---------- */
+const CLEAR_STARS = 3;   // ステージ解放のクリア条件: ⭐3こ(初回正解3問)
+const NIGATE_MAX = 30;   // にがて問題のためこみ上限(古いものから消す)
+const TEST_PASS = 8;     // まとめテスト合格ライン: 10問中⭐8
+let SAVE = null;
 
-/* ---------- ステージ解放 ---------- */
-const CLEAR_STARS = 3; // クイズ系モードのクリア条件: ⭐3こ(初回正解3問)
-function loadCleared() {
-  try { return new Set(JSON.parse(localStorage.getItem('kazu1000-cleared') || '[]')); } catch (e) { return new Set(); }
+function loadSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem('kazu1000-save'));
+    if (s && s.v === 2) {
+      s.rating = s.rating || {}; s.cleared = s.cleared || []; s.nigate = s.nigate || [];
+      return s;
+    }
+  } catch (e) { /* こわれていたら作りなおす */ }
+  // 旧バージョン(v1)からの引きつぎ
+  const save = { v: 2, rating: {}, cleared: [], nigate: [], testRevealed: false };
+  try {
+    const oldStars = JSON.parse(localStorage.getItem('kazu1000-stars') || 'null');
+    const oldCleared = JSON.parse(localStorage.getItem('kazu1000-cleared') || 'null');
+    if (oldStars) {
+      for (const [id, val] of Object.entries(oldStars)) {
+        if (MODES[id]) save.rating[id] = Math.max(0, Math.min(5, Math.round(val / MODES[id].max * 5)));
+      }
+    }
+    if (oldCleared) save.cleared = oldCleared.filter(id => MODES[id]);
+    else if (oldStars) {
+      for (const id of Object.keys(MODES)) {
+        if ((oldStars[id] || 0) >= (id === 'maze' ? 1 : CLEAR_STARS)) save.cleared.push(id);
+      }
+    }
+  } catch (e) { /* 引きつぎできなければ新規 */ }
+  return save;
 }
-function saveCleared(set) { localStorage.setItem('kazu1000-cleared', JSON.stringify([...set])); }
-function markCleared(id) { const s = loadCleared(); s.add(id); saveCleared(s); }
-function isCleared(id) { return loadCleared().has(id); }
+function persistSave() { localStorage.setItem('kazu1000-save', JSON.stringify(SAVE)); }
+function ratingOf(id) { return SAVE.rating[id] || 0; }
+function saveRating(id, r) { if (ratingOf(id) < r) { SAVE.rating[id] = r; persistSave(); } }
+function starBar(r) { return '★'.repeat(r) + '<span style="color:#E8DCC8">' + '★'.repeat(5 - r) + '</span>'; }
+function isCleared(id) { return SAVE.cleared.includes(id); }
+function markCleared(id) { if (!isCleared(id)) { SAVE.cleared.push(id); persistSave(); } }
 function isUnlocked(id) {
   const order = Object.keys(MODES);
   const i = order.indexOf(id);
@@ -382,15 +448,30 @@ function nextModeId(id) {
   const order = Object.keys(MODES);
   return order[order.indexOf(id) + 1] || null;
 }
-// 旧バージョンからの引きつぎ: クリア記録が無くスター記録だけあるとき、条件をみたすモードをクリア済みにする
-function migrateCleared() {
-  if (localStorage.getItem('kazu1000-cleared') !== null) return;
-  const rec = loadStars();
-  const s = new Set();
-  for (const id of Object.keys(MODES)) {
-    if ((rec[id] || 0) >= (id === 'maze' ? 1 : CLEAR_STARS)) s.add(id);
-  }
-  if (s.size) saveCleared(s);
+function allFiveStars() { return Object.keys(MODES).every(id => ratingOf(id) >= 5); }
+
+/* ---------- にがて問題の記録 ---------- */
+function nigateKey(modeId, q) {
+  const txt = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  const ops = q.options ? q.options.map(o => txt(o.label)).sort().join(',') : '';
+  return `${modeId}|${q.kind}|${txt(q.instruction)}|${txt(q.prompt)}|${ops}`;
+}
+function addNigate(modeId, q) {
+  const key = nigateKey(modeId, q);
+  if (SAVE.nigate.some(n => n.key === key)) return; // おなじ問題は重複させない
+  SAVE.nigate.push({
+    key, modeId,
+    q: {
+      kind: q.kind, instruction: q.instruction, prompt: q.prompt, hint: q.hint,
+      answer: q.answer ?? null, answerSet: q.answerSet ?? null, options: q.options ?? null,
+    },
+  });
+  if (SAVE.nigate.length > NIGATE_MAX) SAVE.nigate.shift();
+  persistSave();
+}
+function removeNigate(key) {
+  SAVE.nigate = SAVE.nigate.filter(n => n.key !== key);
+  persistSave();
 }
 
 /* =========================================================
@@ -410,20 +491,23 @@ const MODE_NAME_HTML = {
   kurabe: 'どっちが <ruby>大<rt>おお</rt></ruby>きい?',
   maze: '<ruby>金貨<rt>きんか</rt></ruby>めいろ',
 };
+// 通常ステージ以外のモード(にがて・まとめテスト)
+const EXTRA_MODES = {
+  nigate: { emoji: '💪', name: 'にがてに とっくん!' },
+  test: { emoji: '⚔️', name: 'まとめテスト' },
+};
+function modeMeta(id) { return MODES[id] || EXTRA_MODES[id]; }
 
 /* =========================================================
    ホーム画面
    ========================================================= */
 function showHome() {
-  const rec = loadStars();
-  const cleared = loadCleared();
-  let total = 0;
-  Object.values(rec).forEach(v => total += v);
   const order = Object.keys(MODES);
-  const clearedCount = order.filter(id => cleared.has(id)).length;
+  const clearedCount = order.filter(id => isCleared(id)).length;
+  const totalStars = order.reduce((s, id) => s + ratingOf(id), 0);
   const strip = order.map(id => {
     const m = MODES[id];
-    if (cleared.has(id)) return `<div class="ps-cell cleared">${m.emoji}<span class="ps-check">✅</span></div>`;
+    if (isCleared(id)) return `<div class="ps-cell cleared">${m.emoji}<span class="ps-check">✅</span></div>`;
     if (isUnlocked(id)) return `<div class="ps-cell">${m.emoji}</div>`;
     return `<div class="ps-cell locked">🔒</div>`;
   }).join('');
@@ -437,22 +521,39 @@ function showHome() {
         <div class="m-stars" style="color:var(--ink-soft)">ロックちゅう</div>
       </button>`;
     }
-    const got = rec[id] || 0;
-    const starStr = got > 0 ? '★'.repeat(got) + '<span style="color:#E8DCC8">' + '★'.repeat(m.max - got) + '</span>' : '<span style="color:#E8DCC8">' + '★'.repeat(m.max) + '</span>';
-    const badge = cleared.has(id) ? '<div class="badge cleared">たっせい!</div>' : '<div class="badge now">いまここ!</div>';
+    const badge = isCleared(id) ? '<div class="badge cleared">たっせい!</div>' : '<div class="badge now">いまここ!</div>';
     return `<button class="mode-card" onclick="startMode('${id}')">${badge}
       <div class="m-emoji">${m.emoji}</div>
       <div class="m-name">${name}</div>
-      <div class="m-stars">${starStr}</div>
+      <div class="m-stars">${starBar(ratingOf(id))}</div>
     </button>`;
   }).join('');
+  // にがてに とっくん! (常設)
+  const nCount = SAVE.nigate.length;
+  const nigateBtn = `<button class="nigate-btn" onclick="startNigate()">
+    💪 にがてに とっくん!
+    ${nCount > 0 ? `<span class="nigate-count">のこり ${nCount}もん</span>` : '<span class="nigate-count">にがて 0!</span>'}
+  </button>`;
+  // まとめテスト (全ステージ★5で出現)
+  const fiveCount = order.filter(id => ratingOf(id) >= 5).length;
+  let testCard;
+  if (allFiveStars()) {
+    testCard = `<button class="test-card boss" onclick="startMode('test')">
+      ⚔️ たいせん! まとめテスト 👑
+      <div style="font-size:14px;margin-top:6px">${ratingOf('test') > 0 ? starBar(ratingOf('test')) : 'でんせつの テストに いどめ!'}</div>
+    </button>`;
+  } else {
+    testCard = `<div class="test-card teaser">❓ すべての ステージで ★5を とると<br>なにかが おこる…!? (いま ★5は ${fiveCount}/${order.length}こ)</div>`;
+  }
   app.innerHTML = `
     ${soundToggleHTML()}
     <h1 class="home-title">🏰 1000までのかず だいぼうけん</h1>
     <p class="home-sub">ステージを クリアして つぎの ぼうけんを あけよう!</p>
-    <div class="total-stars">🗺️ クリア: <b>${clearedCount}</b>/${order.length} &nbsp;|&nbsp; ⭐ スター: <b>${total}</b>こ</div>
+    <div class="total-stars">🗺️ クリア: <b>${clearedCount}</b>/${order.length} &nbsp;|&nbsp; ★: <b>${totalStars}</b>/${order.length * 5}</div>
     <div class="progress-strip">${strip}</div>
     <div class="mode-grid">${cards}</div>
+    ${nigateBtn}
+    ${testCard}
     <button class="reset-link" onclick="confirmReset()">🗑 きろくを けして さいしょから あそぶ</button>`;
   window.scrollTo(0, 0);
 }
@@ -488,19 +589,161 @@ function confirmReset() {
   document.body.appendChild(ov);
 }
 function resetAll() {
-  localStorage.removeItem('kazu1000-stars');
-  localStorage.removeItem('kazu1000-cleared');
+  ['kazu1000-save', 'kazu1000-stars', 'kazu1000-cleared'].forEach(k => localStorage.removeItem(k));
+  SAVE = loadSave();
   document.querySelectorAll('.fx-overlay').forEach(o => o.remove());
   playSound('tap');
   showHome();
 }
 
 function startMode(id) {
+  if (id === 'nigate') { startNigate(); return; }
+  if (id === 'test') {
+    if (!allFiveStars()) return;
+    playSound('tap');
+    quiz = { modeId: 'test', qs: genTest(), i: 0, stars: 0, firstTry: true };
+    renderQuestion();
+    return;
+  }
   if (!isUnlocked(id)) return;
   playSound('tap');
   if (id === 'maze') { startMaze(); return; }
   quiz = { modeId: id, qs: MODES[id].gen(), i: 0, stars: 0, firstTry: true };
   renderQuestion();
+}
+
+/* ---------- にがてに とっくん! ---------- */
+function startNigate() {
+  playSound('tap');
+  if (SAVE.nigate.length === 0) {
+    app.innerHTML = `
+      ${soundToggleHTML()}
+      <div class="result-card">
+        <div style="font-size:56px">🌟</div>
+        <h2>にがてに とっくん!</h2>
+        <div class="result-msg">いまは にがてな もんだいは ないよ!<br>すごいね!</div>
+        <div style="font-size:14px;color:var(--ink-soft);margin-top:12px">ステージで まちがえた もんだいが ここに たまるよ。</div>
+        <div class="result-btns">
+          <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+        </div>
+      </div>`;
+    window.scrollTo(0, 0);
+    return;
+  }
+  const items = shuffle(SAVE.nigate).slice(0, 5);
+  quiz = {
+    modeId: 'nigate', i: 0, stars: 0, firstTry: true, overcome: 0,
+    qs: items.map(n => ({ ...n.q, _key: n.key, _from: n.modeId })),
+  };
+  renderQuestion();
+}
+function showNigateResult() {
+  const remaining = SAVE.nigate.length;
+  playSound(quiz.overcome > 0 ? 'fanfare' : 'correct');
+  const msg = quiz.overcome > 0
+    ? `💮 こくふくした もんだい: <b style="font-size:26px">${quiz.overcome}</b>こ!`
+    : '🌱 きょうは こくふく できなかったけど、だいじょうぶ! つぎが あるよ!';
+  const sub = remaining > 0
+    ? `にがてな もんだいは のこり <b>${remaining}</b>もん。`
+    : 'にがてな もんだいを ぜんぶ こくふくしたよ! 🎉';
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    <div class="result-card">
+      <div style="font-size:50px">💪</div>
+      <h2>にがてに とっくん! おわり!</h2>
+      <div class="result-msg">${msg}</div>
+      <div style="font-size:16px;margin-top:10px">${sub}</div>
+      <div class="result-btns">
+        ${remaining > 0 ? `<button class="btn teal" onclick="startNigate()">🔁 つづけて とっくん!</button>` : ''}
+        <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+      </div>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- まとめテスト (総仕上げ・10問) ---------- */
+function genTest() {
+  const ids = ['tsukuru', 'matomari', 'narabi', 'kurabe', 'keisan', 'dare', 'ateru'];
+  const qs = [];
+  const used = new Set();
+  const grab = (id) => {
+    for (let tries = 0; tries < 8; tries++) {
+      const q = { ...pick(MODES[id].gen()), _from: id };
+      const key = nigateKey(id, q);
+      if (!used.has(key)) { used.add(key); qs.push(q); return; }
+    }
+  };
+  ids.forEach(grab);            // 各ステージから1問ずつ = 7問
+  while (qs.length < 10) grab(pick(ids)); // のこり3問はランダム
+  return shuffle(qs);
+}
+function showTestResult() {
+  const rating = Math.max(0, Math.min(5, Math.round(quiz.stars / quiz.qs.length * 5)));
+  saveRating('test', rating);
+  const pass = quiz.stars >= TEST_PASS;
+  const perfect = quiz.stars === quiz.qs.length;
+  if (pass) {
+    playSound('fanfare');
+    setTimeout(() => playSound('fanfare'), 900);
+    app.innerHTML = `
+      ${soundToggleHTML()}
+      <div class="result-card">
+        <div style="font-size:60px">👑</div>
+        <div class="certificate">
+          <div class="cert-title">しょうじょう</div>
+          <div class="cert-body">
+            あなたは 10もん中 <b>${quiz.stars}もん</b>⭐ せいかいし、<br>
+            りっぱに テストを クリアしました。<br>
+            ここに 「<span class="cert-master">1000までのかず マスター</span>」と<br>
+            にんていします!${perfect ? '<br><b style="color:var(--pink-dark)">🏆 しかも パーフェクト!! 🏆</b>' : ''}
+          </div>
+          <div style="font-size:30px">🎓⭐🎓</div>
+        </div>
+        <div class="result-stars">${starBar(rating)}</div>
+        <div class="result-btns">
+          <button class="btn teal" onclick="startMode('test')">🔁 もういちど いどむ</button>
+          <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+        </div>
+      </div>`;
+  } else {
+    playSound('correct');
+    app.innerHTML = `
+      ${soundToggleHTML()}
+      <div class="result-card">
+        <div style="font-size:50px">⚔️</div>
+        <h2>まとめテスト おわり!</h2>
+        <div class="result-stars">${starBar(rating)}</div>
+        <div class="result-msg">⭐ ${quiz.stars}こ / ${quiz.qs.length}もん<br>
+        ごうかくまで あと <b>${TEST_PASS - quiz.stars}</b>こ! きみなら できる!</div>
+        <div class="result-btns">
+          <button class="btn teal" style="font-size:20px" onclick="startMode('test')">🔁 もういちど いどむ!</button>
+          <button class="btn ghost" onclick="startNigate()">💪 にがてに とっくん</button>
+          <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+        </div>
+      </div>`;
+  }
+  window.scrollTo(0, 0);
+}
+/* 全ステージ★5 → まとめテスト出現の演出 */
+function maybeRevealTest() {
+  if (!allFiveStars() || SAVE.testRevealed) return;
+  SAVE.testRevealed = true;
+  persistSave();
+  setTimeout(() => {
+    playSound('fanfare');
+    const ov = document.createElement('div');
+    ov.className = 'fx-overlay';
+    ov.innerHTML = `<div class="unlock-card" style="background:linear-gradient(135deg,#4A3B72,#7C5EC4);color:#fff">
+      <div style="font-size:54px">⚡👑⚡</div>
+      <div class="fx-praise" style="font-size:22px;color:#FFC83D;margin-top:4px">すべての ステージで ★5 たっせい!!</div>
+      <div style="font-size:17px;font-weight:bold;margin:10px 0">でんせつの…<br><span style="font-size:22px">⚔️ まとめテスト ⚔️</span><br>が あらわれた!!</div>
+      <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn ok-btn" onclick="this.closest('.fx-overlay').remove();startMode('test')">⚔️ いどんでみる!</button>
+        <button class="btn ghost" onclick="this.closest('.fx-overlay').remove();showHome()">🏠 あとで</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+  }, 900);
 }
 
 /* =========================================================
@@ -509,7 +752,7 @@ function startMode(id) {
 let quiz = null;
 
 function quizHead() {
-  const m = MODES[quiz.modeId];
+  const m = modeMeta(quiz.modeId);
   const dots = quiz.qs.map((_, i) =>
     `<div class="q-dot ${i < quiz.i ? 'done' : i === quiz.i ? 'now' : ''}"></div>`).join('');
   return `<div class="quiz-head">
@@ -527,8 +770,10 @@ function renderQuestion() {
   else if (q.kind === 'signs') answerUI = signsHTML();
   else if (q.kind === 'digits') answerUI = digitsHTML(q);
   else if (q.kind === 'multi') answerUI = multiHTML(q);
-  const goalBanner = isCleared(quiz.modeId) ? ''
-    : `<div class="goal-banner">🔑 ⭐を ${CLEAR_STARS}こ あつめると つぎの ステージが あくよ!</div>`;
+  let goalBanner = '';
+  if (quiz.modeId === 'nigate') goalBanner = '<div class="goal-banner">💪 はじめてで せいかい できたら「こくふく」だよ!</div>';
+  else if (quiz.modeId === 'test') goalBanner = `<div class="goal-banner">👑 10もん中 ⭐${TEST_PASS}こ いじょうで ごうかく!</div>`;
+  else if (!isCleared(quiz.modeId)) goalBanner = `<div class="goal-banner">🔑 ⭐を ${CLEAR_STARS}こ あつめると つぎの ステージが あくよ!</div>`;
   app.innerHTML = `
     ${soundToggleHTML()}
     ${quizHead()}
@@ -623,6 +868,10 @@ function submitAnswer(val) {
     ok = val === q.answer;
   }
   if (ok) {
+    if (quiz.modeId === 'nigate' && quiz.firstTry) {
+      removeNigate(q._key); // はじめてで せいかい → こくふく!
+      quiz.overcome++;
+    }
     if (quiz.firstTry) quiz.stars++;
     showCorrect(() => {
       quiz.i++;
@@ -630,6 +879,8 @@ function submitAnswer(val) {
       else showResult();
     });
   } else {
+    // はじめての まちがい → にがて問題として記録 (ステージ1〜7とまとめテスト)
+    if (quiz.firstTry && quiz.modeId !== 'nigate') addNigate(q._from || quiz.modeId, q);
     quiz.firstTry = false;
     playSound('wrong');
     const card = document.getElementById('qcard');
@@ -655,33 +906,39 @@ function showCorrect(next) {
 }
 
 function showResult() {
+  if (quiz.modeId === 'nigate') { showNigateResult(); return; }
+  if (quiz.modeId === 'test') { showTestResult(); return; }
   const m = MODES[quiz.modeId];
-  saveBest(quiz.modeId, quiz.stars);
+  const rating = Math.max(0, Math.min(5, Math.round(quiz.stars / quiz.qs.length * 5)));
+  saveRating(quiz.modeId, rating);
   const clearedNow = !isCleared(quiz.modeId) && quiz.stars >= CLEAR_STARS;
   if (clearedNow) markCleared(quiz.modeId);
-  const full = quiz.stars >= quiz.qs.length;
-  if (full || quiz.stars >= quiz.qs.length - 1) playSound('fanfare'); else playSound('correct');
-  const starStr = '⭐'.repeat(quiz.stars) + '<span style="opacity:.25">⭐</span>'.repeat(quiz.qs.length - quiz.stars);
-  let msg = full ? '🏆 パーフェクト! きみは かずの たつじん!'
-    : quiz.stars >= quiz.qs.length - 1 ? '🎉 すごい! あとちょっとで パーフェクト!'
+  const full = rating >= 5;
+  if (full || rating >= 4) playSound('fanfare'); else playSound('correct');
+  let msg = full ? '🏆 ★5 パーフェクト! きみは かずの たつじん!'
+    : rating >= 4 ? '🎉 すごい! ★5まで あとちょっと!'
     : quiz.stars >= 2 ? '💪 よく がんばったね!'
     : '🌱 だいじょうぶ! もういちど チャレンジしてみよう!';
   if (!isCleared(quiz.modeId)) {
     msg += `<div style="font-size:15px;margin-top:10px;color:var(--purple-dark)">🔑 ⭐を ${CLEAR_STARS}こ あつめると つぎの ステージが あくよ!</div>`;
+  } else if (!full) {
+    msg += `<div style="font-size:15px;margin-top:10px;color:var(--purple-dark)">✨ ぜんぶの ステージで ★5を とると…!?</div>`;
   }
   app.innerHTML = `
     ${soundToggleHTML()}
     <div class="result-card">
       <div style="font-size:50px">${m.emoji}</div>
       <h2>${MODE_NAME_HTML[quiz.modeId] || m.name} おわり!</h2>
-      <div class="result-stars">${starStr}</div>
+      <div class="result-stars">${starBar(rating)}</div>
+      <div style="font-size:14px;color:var(--ink-soft)">⭐${quiz.stars}こ / ${quiz.qs.length}もん → クリアど ★${rating}</div>
       <div class="result-msg">${msg}</div>
       <div class="result-btns">
-        <button class="btn teal" onclick="startMode('${quiz.modeId}')">🔁 もういちど</button>
+        <button class="btn teal" style="font-size:20px" onclick="startMode('${quiz.modeId}')">🔁 もういちど チャレンジ!</button>
         <button class="btn" onclick="showHome()">🏠 ホームへ</button>
       </div>
     </div>`;
   if (clearedNow) setTimeout(() => showUnlockPopup(quiz.modeId), 700);
+  maybeRevealTest();
 }
 
 /* ステージクリア → つぎのステージ解放ポップアップ */
@@ -1229,24 +1486,29 @@ function mazeUndo() {
   renderMaze('ひとつ もどったよ。');
 }
 function showMazeResult() {
-  saveBest('maze', maze.stars);
+  const rating = [0, 2, 3, 5][maze.stars] || 0;
+  saveRating('maze', rating);
   playSound('fanfare');
   app.innerHTML = `
     ${soundToggleHTML()}
     <div class="result-card">
       <div style="font-size:50px">💰</div>
       <h2><ruby>金貨<rt>きんか</rt></ruby>めいろ クリア!</h2>
-      <div class="result-stars">${'⭐'.repeat(maze.stars)}</div>
+      <div class="result-stars">${starBar(rating)}</div>
       <div class="result-msg">🏆 ${maze.stars}つの めいろを ぜんぶ といたね! きみは めいろマスター!</div>
       <div class="result-btns">
         <button class="btn teal" onclick="startMaze()">🔁 もういちど</button>
         <button class="btn" onclick="showHome()">🏠 ホームへ</button>
       </div>
     </div>`;
+  maybeRevealTest();
 }
 
 /* ---------- 起動 ---------- */
-migrateCleared();
+SAVE = loadSave();
+persistSave();
+localStorage.removeItem('kazu1000-stars');   // 旧形式キーは引きつぎずみなので かたづけ
+localStorage.removeItem('kazu1000-cleared');
 showHome();
 </script>
 </body>
