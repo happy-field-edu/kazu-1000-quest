@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1000までのかず だいぼうけん</title>
+<style>
+  :root {
+    --bg: #FFF6E5;
+    --card: #FFFFFF;
+    --ink: #4A3B32;
+    --ink-soft: #8A7A6E;
+    --primary: #FF8A3D;
+    --primary-dark: #E06E20;
+    --secondary: #39C5BB;
+    --secondary-dark: #26A199;
+    --pink: #FF6FA5;
+    --pink-dark: #E04E85;
+    --purple: #9B7EDE;
+    --purple-dark: #7C5EC4;
+    --star: #FFC83D;
+    --ok: #58C24E;
+    --ok-dark: #3F9E36;
+    --ng: #FF6B6B;
+    --hint-bg: #FFF1C9;
+    --shadow: 0 4px 12px rgba(120, 80, 40, .12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", "YuGothic", sans-serif;
+    touch-action: manipulation;
+    min-height: 100vh;
+  }
+  #app { max-width: 720px; margin: 0 auto; padding: 12px 14px 40px; }
+  ruby rt { font-size: .45em; color: var(--ink-soft); }
+
+  /* ===== ボタン共通(ぽってり3D) ===== */
+  .btn {
+    display: inline-block; border: none; cursor: pointer;
+    font-family: inherit; font-weight: bold; color: #fff;
+    background: var(--primary); border-bottom: 4px solid var(--primary-dark);
+    border-radius: 16px; padding: 12px 22px; font-size: 18px;
+    transition: transform .08s;
+  }
+  .btn:active { transform: translateY(3px); border-bottom-width: 1px; }
+  .btn.teal { background: var(--secondary); border-bottom-color: var(--secondary-dark); }
+  .btn.pink { background: var(--pink); border-bottom-color: var(--pink-dark); }
+  .btn.ok-btn { background: var(--ok); border-bottom-color: var(--ok-dark); }
+  .btn.ghost { background: #EDE3D4; border-bottom-color: #D6C8B4; color: var(--ink); }
+  .btn:disabled { opacity: .4; pointer-events: none; }
+
+  /* ===== ホーム ===== */
+  .home-title {
+    text-align: center; margin: 10px 0 2px;
+    font-size: clamp(24px, 6vw, 36px); color: var(--primary-dark);
+    text-shadow: 2px 2px 0 #fff;
+  }
+  .home-sub { text-align: center; color: var(--ink-soft); margin: 0 0 14px; font-size: 14px; }
+  @media (max-width: 480px) {
+    .home-title { font-size: 21px; margin-top: 50px; }
+  }
+  .total-stars {
+    text-align: center; background: var(--card); border-radius: 999px;
+    box-shadow: var(--shadow); padding: 8px 18px; width: fit-content;
+    margin: 0 auto 16px; font-size: 17px; font-weight: bold;
+  }
+  .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (min-width: 560px) { .mode-grid { grid-template-columns: repeat(4, 1fr); } }
+  .mode-card {
+    background: var(--card); border: none; border-radius: 20px; cursor: pointer;
+    box-shadow: var(--shadow); padding: 14px 8px 10px; text-align: center;
+    font-family: inherit; color: var(--ink); transition: transform .1s;
+    border-bottom: 4px solid #EADDC9;
+  }
+  .mode-card:active { transform: scale(.96); }
+  .mode-card .m-emoji { font-size: 38px; line-height: 1.1; }
+  .mode-card .m-name { font-weight: bold; font-size: 15px; margin-top: 6px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
+  .mode-card .m-stars { font-size: 12px; margin-top: 4px; color: var(--star); letter-spacing: 1px; min-height: 1.2em; }
+  .sound-toggle {
+    position: fixed; top: 10px; right: 10px; z-index: 50;
+    background: var(--card); border: none; border-radius: 50%;
+    width: 46px; height: 46px; font-size: 22px; cursor: pointer; box-shadow: var(--shadow);
+  }
+
+  /* ===== クイズ画面 ===== */
+  .quiz-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-right: 48px; }
+  .back-btn {
+    background: var(--card); border: none; border-radius: 12px; box-shadow: var(--shadow);
+    font-size: 15px; font-weight: bold; color: var(--ink); padding: 8px 12px; cursor: pointer; font-family: inherit;
+  }
+  .quiz-title { font-weight: bold; font-size: 16px; flex: 1; }
+  .q-progress { display: flex; gap: 5px; }
+  .q-dot { width: 14px; height: 14px; border-radius: 50%; background: #E8DCC8; }
+  .q-dot.done { background: var(--star); }
+  .q-dot.now { background: var(--primary); transform: scale(1.2); }
+
+  .q-card {
+    background: var(--card); border-radius: 24px; box-shadow: var(--shadow);
+    padding: 20px 16px; text-align: center;
+  }
+  .q-instruction { font-size: 16px; font-weight: bold; color: var(--ink-soft); margin-bottom: 12px; }
+  .q-prompt { font-size: 20px; line-height: 1.7; }
+  .bignum { font-size: clamp(30px, 8vw, 44px); font-weight: bold; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+  .kanji-num { font-size: clamp(34px, 9vw, 48px); font-weight: bold; letter-spacing: 6px; color: var(--purple-dark); }
+  .blankbox {
+    display: inline-block; min-width: 1.2em; border: 3px dashed var(--pink);
+    border-radius: 10px; color: var(--pink); background: #FFF3F8; padding: 0 .1em;
+  }
+  .chip-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0; }
+  .count-chip {
+    background: #FFF1E2; border: 2px solid var(--primary); border-radius: 14px;
+    padding: 8px 14px; font-size: 20px; font-weight: bold;
+  }
+  .count-chip b { color: var(--primary-dark); font-size: 24px; }
+
+  /* かずのならび ボックス */
+  .seq-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .seq-box {
+    background: #F3FBFA; border: 3px solid var(--secondary); border-radius: 12px;
+    min-width: 62px; padding: 10px 4px; font-size: 22px; font-weight: bold; font-variant-numeric: tabular-nums;
+  }
+  .seq-box.blank { border-color: var(--pink); border-style: dashed; color: var(--pink); background: #FFF3F8; }
+  .seq-arrow { color: var(--ink-soft); font-size: 18px; }
+
+  /* こたえ表示 + テンキー */
+  .ans-display {
+    margin: 16px auto 10px; background: #F7F2E9; border: 3px solid var(--primary);
+    border-radius: 14px; width: 200px; height: 60px; font-size: 34px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+  }
+  .ans-display.empty { color: #C9BCA8; }
+  .numpad { display: grid; grid-template-columns: repeat(3, 76px); gap: 8px; justify-content: center; margin-top: 6px; }
+  .numpad .btn { padding: 12px 0; font-size: 24px; border-radius: 14px; }
+  .numpad .np-num { background: var(--secondary); border-bottom-color: var(--secondary-dark); }
+  .numpad .np-del { background: #B8A894; border-bottom-color: #97866F; font-size: 20px; }
+
+  /* 記号ボタン(> < =) */
+  .sign-row { display: flex; justify-content: center; gap: 14px; margin-top: 18px; }
+  .sign-btn {
+    width: 84px; height: 74px; font-size: 36px; border-radius: 18px;
+    background: var(--purple); border-bottom: 4px solid var(--purple-dark);
+    color: #fff; border-top: none; border-left: none; border-right: none;
+    font-weight: bold; cursor: pointer; font-family: inherit; transition: transform .08s;
+  }
+  .sign-btn:active { transform: translateY(3px); }
+  .vs-row { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .vs-mark { font-size: 30px; font-weight: bold; color: var(--pink); border: 3px dashed var(--pink); border-radius: 12px; min-width: 56px; min-height: 52px; display: flex; align-items: center; justify-content: center; background: #FFF3F8; }
+
+  /* 複数選択 */
+  .digit-grid { display: grid; grid-template-columns: repeat(5, minmax(48px, 60px)); gap: 8px; justify-content: center; margin-top: 14px; }
+  .pick-chip {
+    background: #F3FBFA; border: 3px solid var(--secondary); color: var(--ink);
+    border-radius: 14px; padding: 12px 6px; font-size: 22px; font-weight: bold;
+    cursor: pointer; font-family: inherit; transition: transform .08s;
+  }
+  .pick-chip.selected { background: var(--secondary); color: #fff; transform: scale(1.05); }
+  .choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .friend-card {
+    background: #FBF7EF; border: 3px solid #E5D7BF; border-radius: 18px; padding: 12px 10px;
+    cursor: pointer; font-family: inherit; text-align: center; transition: transform .08s; color: var(--ink);
+  }
+  .friend-card.selected { border-color: var(--pink); background: #FFF3F8; transform: scale(1.02); }
+  .friend-card .f-emoji { font-size: 34px; }
+  .friend-card .f-name { font-weight: bold; font-size: 14px; margin: 4px 0; color: var(--ink-soft); }
+  .friend-card .f-say { font-size: 15px; font-weight: bold; line-height: 1.5; background: #fff; border-radius: 10px; padding: 8px 6px; }
+  .friend-card.selected .f-say { background: #FFE3EF; }
+
+  /* ヒント */
+  .hint-panel {
+    margin-top: 14px; background: var(--hint-bg); border: 3px solid var(--star);
+    border-radius: 18px; padding: 14px; text-align: left; font-size: 16px; line-height: 1.8;
+    animation: pop-in .3s;
+  }
+  .hint-panel .hint-title { font-weight: bold; color: #B8860B; margin-bottom: 6px; }
+  .hint-blocks { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; margin: 8px 0; }
+  .blk-100 {
+    width: 44px; height: 44px; background: var(--primary); border-radius: 8px;
+    color: #fff; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center;
+    border-bottom: 3px solid var(--primary-dark);
+  }
+  .blk-10 {
+    width: 14px; height: 44px; background: var(--secondary); border-radius: 4px;
+    border-bottom: 3px solid var(--secondary-dark);
+  }
+  .blk-1 { width: 12px; height: 12px; background: var(--pink); border-radius: 3px; }
+  .pv-table { border-collapse: collapse; margin: 8px auto; }
+  .pv-table th, .pv-table td { border: 2px solid var(--primary); padding: 6px 14px; text-align: center; font-size: 16px; }
+  .pv-table th { background: #FFF1E2; color: var(--primary-dark); }
+  .pv-table td { font-size: 22px; font-weight: bold; }
+
+  /* 正解オーバーレイ */
+  .fx-overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 100;
+    background: rgba(255, 246, 229, .75); animation: fade-in .15s;
+  }
+  .fx-circle { font-size: 110px; animation: pop-in .35s cubic-bezier(.2, 2, .4, 1); }
+  .fx-praise { font-size: 30px; font-weight: bold; color: var(--primary-dark); margin-top: 4px; animation: pop-in .4s; }
+  .fx-stars { font-size: 34px; margin-top: 6px; }
+  .fx-stars span { display: inline-block; animation: star-jump .6s ease infinite alternate; }
+  .fx-stars span:nth-child(2) { animation-delay: .12s; }
+  .fx-stars span:nth-child(3) { animation-delay: .24s; }
+  @keyframes star-jump { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+  @keyframes pop-in { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  /* けっか画面 */
+  .result-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); padding: 30px 20px; text-align: center; margin-top: 30px; }
+  .result-stars { font-size: 44px; letter-spacing: 4px; margin: 14px 0; }
+  .result-msg { font-size: 22px; font-weight: bold; color: var(--primary-dark); }
+  .result-btns { display: flex; justify-content: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+
+  /* 金貨めいろ */
+  .maze-status {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: var(--card); border-radius: 16px; box-shadow: var(--shadow);
+    padding: 10px 14px; margin-bottom: 12px; font-weight: bold; font-size: 17px;
+  }
+  .coin-bar-wrap { flex: 1; max-width: 260px; height: 18px; background: #F0E6D2; border-radius: 999px; overflow: hidden; }
+  .coin-bar { height: 100%; background: linear-gradient(90deg, var(--star), #FFA726); border-radius: 999px; transition: width .3s; }
+  .coin-bar.over { background: var(--ng); }
+  .maze-grid { display: grid; gap: 8px; justify-content: center; margin: 0 auto; }
+  .maze-room {
+    width: min(21vw, 96px); height: min(21vw, 96px); border-radius: 16px;
+    background: #FBF7EF; border: 3px solid #E5D7BF;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 15px; font-family: inherit; color: var(--ink);
+    cursor: default; transition: transform .1s; padding: 0;
+  }
+  .maze-room .room-coin { font-size: 20px; }
+  .maze-room.start { background: #E8F8F0; border-color: var(--ok); }
+  .maze-room.goal { background: #FFF3F8; border-color: var(--pink); font-size: 14px; }
+  .maze-room.visited { background: #FFE9B8; border-color: var(--star); opacity: .85; }
+  .maze-room.current { background: var(--star); border-color: #E0A800; transform: scale(1.06); box-shadow: 0 0 0 4px rgba(255, 200, 61, .35); }
+  .maze-room.reachable { border-color: var(--secondary); border-style: dashed; cursor: pointer; animation: breathe 1.2s ease infinite alternate; }
+  @keyframes breathe { from { box-shadow: 0 0 0 0 rgba(57, 197, 187, 0); } to { box-shadow: 0 0 0 6px rgba(57, 197, 187, .25); } }
+  .maze-btns { display: flex; justify-content: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .maze-msg { text-align: center; font-weight: bold; font-size: 16px; min-height: 1.6em; margin-top: 10px; color: var(--ink-soft); }
+  .maze-msg.over { color: var(--ng); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* =========================================================
+   1000までのかず だいぼうけん
+   小2算数「3けたの数」学習アプリ (Vanilla JS 単一ファイル)
+   ========================================================= */
+
+const app = document.getElementById('app');
+
+/* ---------- ユーティリティ ---------- */
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = arr => arr[rnd(0, arr.length - 1)];
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rnd(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const PRAISES = ['すごい!', 'やったね!', 'せいかい!', 'ばっちり!', 'てんさい!', 'そのちょうし!'];
+
+const DIGIT_KANJI = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+function toKanji(n) { // 100〜999
+  const h = Math.floor(n / 100), t = Math.floor(n / 10) % 10, o = n % 10;
+  let s = (h === 1 ? '' : DIGIT_KANJI[h]) + '百';
+  if (t > 0) s += (t === 1 ? '' : DIGIT_KANJI[t]) + '十';
+  if (o > 0) s += DIGIT_KANJI[o];
+  return s;
+}
+
+/* ---------- サウンド (WebAudio) ---------- */
+let audioCtx = null;
+let soundOn = localStorage.getItem('kazu1000-sound') !== 'off';
+function beep(freq, start, dur, type = 'sine', gain = 0.18) {
+  const t = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur);
+}
+function playSound(kind) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (kind === 'correct') { beep(523, 0, .15); beep(659, .1, .15); beep(784, .2, .3); }
+    else if (kind === 'wrong') { beep(233, 0, .25, 'triangle', .1); }
+    else if (kind === 'tap') { beep(880, 0, .06, 'sine', .06); }
+    else if (kind === 'coin') { beep(988, 0, .08, 'square', .05); beep(1319, .06, .12, 'square', .05); }
+    else if (kind === 'fanfare') {
+      [523, 523, 659, 784, 1047].forEach((f, i) => beep(f, i * .13, .22));
+      beep(1319, .65, .5);
+    }
+  } catch (e) { /* 音が出せない環境では無視 */ }
+}
+function soundToggleHTML() {
+  return `<button class="sound-toggle" onclick="toggleSound(this)">${soundOn ? '🔊' : '🔇'}</button>`;
+}
+function toggleSound(btn) {
+  soundOn = !soundOn;
+  localStorage.setItem('kazu1000-sound', soundOn ? 'on' : 'off');
+  btn.textContent = soundOn ? '🔊' : '🔇';
+  if (soundOn) playSound('tap');
+}
+
+/* ---------- 記録 (がんばりスター) ---------- */
+function loadStars() {
+  try { return JSON.parse(localStorage.getItem('kazu1000-stars') || '{}'); } catch (e) { return {}; }
+}
+function saveBest(modeId, stars) {
+  const rec = loadStars();
+  if ((rec[modeId] || 0) < stars) { rec[modeId] = stars; localStorage.setItem('kazu1000-stars', JSON.stringify(rec)); }
+}
+
+/* =========================================================
+   モード定義
+   ========================================================= */
+const MODES = {
+  tsukuru:  { emoji: '🧱', name: 'かずを つくろう',  max: 5, gen: genTsukuru },
+  matomari: { emoji: '📦', name: '10の まとまり',    max: 5, gen: genMatomari },
+  narabi:   { emoji: '📏', name: 'かずの ならび',    max: 5, gen: genNarabi },
+  kurabe:   { emoji: '⚖️', name: 'どっちが 大きい?', max: 5, gen: genKurabe },
+  keisan:   { emoji: '✏️', name: 'けいさん チャレンジ', max: 5, gen: genKeisan },
+  dare:     { emoji: '🕵️', name: 'ただしいのは だれ?', max: 4, gen: genDare },
+  ateru:    { emoji: '🔢', name: 'あてはまる かず',  max: 4, gen: genAteru },
+  maze:     { emoji: '💰', name: '金貨めいろ',       max: 3, gen: null },
+};
+const MODE_NAME_HTML = {
+  kurabe: 'どっちが <ruby>大<rt>おお</rt></ruby>きい?',
+  maze: '<ruby>金貨<rt>きんか</rt></ruby>めいろ',
+};
+
+/* =========================================================
+   ホーム画面
+   ========================================================= */
+function showHome() {
+  const rec = loadStars();
+  let total = 0;
+  Object.values(rec).forEach(v => total += v);
+  const cards = Object.entries(MODES).map(([id, m]) => {
+    const got = rec[id] || 0;
+    const starStr = got > 0 ? '★'.repeat(got) + '<span style="color:#E8DCC8">' + '★'.repeat(m.max - got) + '</span>' : '<span style="color:#E8DCC8">' + '★'.repeat(m.max) + '</span>';
+    return `<button class="mode-card" onclick="startMode('${id}')">
+      <div class="m-emoji">${m.emoji}</div>
+      <div class="m-name">${MODE_NAME_HTML[id] || m.name}</div>
+      <div class="m-stars">${starStr}</div>
+    </button>`;
+  }).join('');
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    <h1 class="home-title">🏰 1000までのかず だいぼうけん</h1>
+    <p class="home-sub">すきな ぼうけんを えらんでね!</p>
+    <div class="total-stars">⭐ あつめた スター: <b>${total}</b> こ</div>
+    <div class="mode-grid">${cards}</div>`;
+  window.scrollTo(0, 0);
+}
+
+function startMode(id) {
+  playSound('tap');
+  if (id === 'maze') { startMaze(); return; }
+  quiz = { modeId: id, qs: MODES[id].gen(), i: 0, stars: 0, firstTry: true };
+  renderQuestion();
+}
+
+/* =========================================================
+   クイズエンジン
+   ========================================================= */
+let quiz = null;
+
+function quizHead() {
+  const m = MODES[quiz.modeId];
+  const dots = quiz.qs.map((_, i) =>
+    `<div class="q-dot ${i < quiz.i ? 'done' : i === quiz.i ? 'now' : ''}"></div>`).join('');
+  return `<div class="quiz-head">
+    <button class="back-btn" onclick="showHome()">← もどる</button>
+    <div class="quiz-title">${m.emoji} ${MODE_NAME_HTML[quiz.modeId] || m.name}</div>
+    <div class="q-progress">${dots}</div>
+  </div>`;
+}
+
+function renderQuestion() {
+  const q = quiz.qs[quiz.i];
+  quiz.firstTry = true;
+  let answerUI = '';
+  if (q.kind === 'numpad') answerUI = numpadHTML();
+  else if (q.kind === 'signs') answerUI = signsHTML();
+  else if (q.kind === 'digits') answerUI = digitsHTML(q);
+  else if (q.kind === 'multi') answerUI = multiHTML(q);
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    ${quizHead()}
+    <div class="q-card" id="qcard">
+      <div class="q-instruction">${q.instruction}</div>
+      <div class="q-prompt">${q.prompt}</div>
+      ${answerUI}
+      <div id="hint-slot"></div>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+/* --- テンキー --- */
+let npValue = '';
+function numpadHTML() {
+  npValue = '';
+  const keys = [7, 8, 9, 4, 5, 6, 1, 2, 3];
+  return `
+    <div class="ans-display empty" id="ans-display">?</div>
+    <div class="numpad">
+      ${keys.map(k => `<button class="btn np-num" onclick="npInput(${k})">${k}</button>`).join('')}
+      <button class="btn np-del" onclick="npDel()">けす</button>
+      <button class="btn np-num" onclick="npInput(0)">0</button>
+      <button class="btn ok-btn" id="np-ok" onclick="npSubmit()" disabled>OK</button>
+    </div>`;
+}
+function npRefresh() {
+  const d = document.getElementById('ans-display');
+  d.textContent = npValue === '' ? '?' : npValue;
+  d.classList.toggle('empty', npValue === '');
+  document.getElementById('np-ok').disabled = npValue === '';
+}
+function npInput(n) {
+  if (npValue.length >= 4) return;
+  playSound('tap');
+  npValue += String(n);
+  npRefresh();
+}
+function npDel() { npValue = npValue.slice(0, -1); npRefresh(); }
+function npSubmit() { submitAnswer(Number(npValue)); }
+
+/* --- 不等号ボタン --- */
+function signsHTML() {
+  return `<div class="sign-row">
+    ${['&gt;', '=', '&lt;'].map(s => `<button class="sign-btn" onclick="submitAnswer('${s === '&gt;' ? '>' : s === '&lt;' ? '<' : '='}')">${s}</button>`).join('')}
+  </div>`;
+}
+
+/* --- 数字の複数選択 (0〜9) --- */
+function digitsHTML() {
+  return `<div class="digit-grid">
+    ${[0,1,2,3,4,5,6,7,8,9].map(d => `<button class="pick-chip" data-val="${d}" onclick="togglePick(this)">${d}</button>`).join('')}
+  </div>
+  <div style="margin-top:14px"><button class="btn ok-btn" onclick="submitPicks()">こたえあわせ</button></div>`;
+}
+
+/* --- カード複数選択 (せつめい/かず) --- */
+function multiHTML(q) {
+  const cards = q.options.map((op, i) => {
+    if (op.friend) {
+      return `<button class="friend-card" data-val="${i}" onclick="togglePick(this)">
+        <div class="f-emoji">${op.friend.emoji}</div>
+        <div class="f-name">${op.friend.name}</div>
+        <div class="f-say">${op.label}</div>
+      </button>`;
+    }
+    return `<button class="pick-chip" data-val="${i}" onclick="togglePick(this)" style="font-size:26px;padding:16px 6px">${op.label}</button>`;
+  }).join('');
+  const cls = q.options[0].friend ? 'choice-grid' : 'digit-grid" style="grid-template-columns:repeat(4,minmax(60px,80px))';
+  return `<div class="${cls}">${cards}</div>
+  <div style="margin-top:14px"><button class="btn ok-btn" onclick="submitPicks()">こたえあわせ</button></div>`;
+}
+
+function togglePick(el) {
+  playSound('tap');
+  el.classList.toggle('selected');
+}
+function submitPicks() {
+  const sel = [...document.querySelectorAll('.selected')].map(el => Number(el.dataset.val)).sort((a, b) => a - b);
+  submitAnswer(sel);
+}
+
+/* --- 判定 --- */
+function submitAnswer(val) {
+  const q = quiz.qs[quiz.i];
+  let ok;
+  if (q.kind === 'digits' || q.kind === 'multi') {
+    const ans = q.answerSet.slice().sort((a, b) => a - b);
+    ok = val.length === ans.length && val.every((v, i) => v === ans[i]);
+  } else {
+    ok = val === q.answer;
+  }
+  if (ok) {
+    if (quiz.firstTry) quiz.stars++;
+    showCorrect(() => {
+      quiz.i++;
+      if (quiz.i < quiz.qs.length) renderQuestion();
+      else showResult();
+    });
+  } else {
+    quiz.firstTry = false;
+    playSound('wrong');
+    const card = document.getElementById('qcard');
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+    document.getElementById('hint-slot').innerHTML =
+      `<div class="hint-panel"><div class="hint-title">💡 ヒントだよ! もういちど やってみよう</div>${q.hint}</div>`;
+    if (q.kind === 'numpad') { npValue = ''; npRefresh(); }
+  }
+}
+
+function showCorrect(next) {
+  playSound('correct');
+  const ov = document.createElement('div');
+  ov.className = 'fx-overlay';
+  ov.innerHTML = `
+    <div class="fx-circle">⭕</div>
+    <div class="fx-praise">${pick(PRAISES)}</div>
+    <div class="fx-stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>`;
+  document.body.appendChild(ov);
+  setTimeout(() => { ov.remove(); next(); }, 1300);
+}
+
+function showResult() {
+  const m = MODES[quiz.modeId];
+  saveBest(quiz.modeId, quiz.stars);
+  const full = quiz.stars >= quiz.qs.length;
+  if (full || quiz.stars >= quiz.qs.length - 1) playSound('fanfare'); else playSound('correct');
+  const starStr = '⭐'.repeat(quiz.stars) + '<span style="opacity:.25">⭐</span>'.repeat(quiz.qs.length - quiz.stars);
+  const msg = full ? '🏆 パーフェクト! きみは かずの たつじん!'
+    : quiz.stars >= quiz.qs.length - 1 ? '🎉 すごい! あとちょっとで パーフェクト!'
+    : quiz.stars >= 2 ? '💪 よく がんばったね!'
+    : '🌱 だいじょうぶ! もういちど チャレンジしてみよう!';
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    <div class="result-card">
+      <div style="font-size:50px">${m.emoji}</div>
+      <h2>${MODE_NAME_HTML[quiz.modeId] || m.name} クリア!</h2>
+      <div class="result-stars">${starStr}</div>
+      <div class="result-msg">${msg}</div>
+      <div class="result-btns">
+        <button class="btn teal" onclick="startMode('${quiz.modeId}')">🔁 もういちど</button>
+        <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+      </div>
+    </div>`;
+}
+
+/* =========================================================
+   モード1: かずを つくろう (数の構成・漢数字・分解合成)
+   ========================================================= */
+function genTsukuru() {
+  const qs = [];
+  // A: 100/10/1のまとまり → 数字 (2問。1問はどこかが0)
+  qs.push(tsukuruA(false));
+  qs.push(tsukuruA(true));
+  // B: 漢数字 → 数字 (2問。1問は十の位か一の位が0)
+  qs.push(tsukuruB(rnd(1, 9) * 100 + rnd(1, 9) * 10 + rnd(1, 9)));
+  qs.push(tsukuruB(pick([rnd(1, 9) * 100 + rnd(1, 9) * 10, rnd(1, 9) * 100 + rnd(1, 9)])));
+  // C: 分解・合成の穴埋め
+  qs.push(tsukuruC());
+  return shuffle(qs);
+}
+function tsukuruA(withZero) {
+  const h = rnd(1, 9);
+  let t = rnd(1, 9), o = rnd(1, 9);
+  if (withZero) { if (Math.random() < .5) t = 0; else o = 0; }
+  const n = h * 100 + t * 10 + o;
+  const chips = [`<span class="count-chip">100が <b>${h}</b>こ</span>`];
+  if (t > 0) chips.push(`<span class="count-chip">10が <b>${t}</b>こ</span>`);
+  if (o > 0) chips.push(`<span class="count-chip">1が <b>${o}</b>こ</span>`);
+  return {
+    kind: 'numpad', answer: n,
+    instruction: 'あわせた かずを すうじで かこう!',
+    prompt: `<div class="chip-line">${chips.join('')}</div>`,
+    hint: `<table class="pv-table"><tr><th>百のくらい</th><th>十のくらい</th><th>一のくらい</th></tr><tr><td>${h}</td><td>${t}</td><td>${o}</td></tr></table>
+      100が${h}こで <b>${h * 100}</b>、10が${t}こで <b>${t * 10}</b>、1が${o}こで <b>${o}</b>。ぜんぶ あわせると いくつかな?
+      ${t === 0 ? '<br>⚠️ 10が 0このときは、十のくらいに <b>0</b> を かくんだよ!' : ''}${o === 0 ? '<br>⚠️ 1が 0このときは、一のくらいに <b>0</b> を かくんだよ!' : ''}`,
+  };
+}
+function tsukuruB(n) {
+  const h = Math.floor(n / 100), t = Math.floor(n / 10) % 10, o = n % 10;
+  const parts = [`「${(h === 1 ? '' : DIGIT_KANJI[h])}百」は <b>${h * 100}</b>`];
+  if (t > 0) parts.push(`「${(t === 1 ? '' : DIGIT_KANJI[t])}十」は <b>${t * 10}</b>`);
+  if (o > 0) parts.push(`「${DIGIT_KANJI[o]}」は <b>${o}</b>`);
+  return {
+    kind: 'numpad', answer: n,
+    instruction: 'かんじで かかれた かずを すうじで かこう!',
+    prompt: `<div class="kanji-num">${toKanji(n)}</div>`,
+    hint: `${parts.join('、')} だよ。あわせて いくつかな?
+      ${t === 0 ? '<br>⚠️ 「十」が ないときは、十のくらいは <b>0</b> だよ!' : ''}${o === 0 && t > 0 ? '' : ''}`,
+  };
+}
+function tsukuruC() {
+  const h = rnd(1, 9), t = rnd(0, 9), o = rnd(1, 9);
+  const n = h * 100 + t * 10 + o;
+  if (t === 0 || Math.random() < .4) {
+    // 2つに分ける: n = h00 + rest
+    const rest = t * 10 + o;
+    const blankFirst = Math.random() < .4;
+    const answer = blankFirst ? h * 100 : rest;
+    const eq = blankFirst
+      ? `<span class="bignum">${n} = <span class="blankbox">□</span> + ${rest}</span>`
+      : `<span class="bignum">${n} = ${h * 100} + <span class="blankbox">□</span></span>`;
+    return {
+      kind: 'numpad', answer,
+      instruction: '□に はいる かずを かこう!',
+      prompt: eq,
+      hint: `${n}は <b>${h * 100}</b> と <b>${rest}</b> を あわせた かずだよ。`,
+    };
+  }
+  // 3つに分ける: n = h00 + t0 + o (どれか1つが□)
+  const parts = [h * 100, t * 10, o];
+  const bi = rnd(0, 2);
+  const answer = parts[bi];
+  const disp = parts.map((p, i) => i === bi ? '<span class="blankbox">□</span>' : p).join(' + ');
+  return {
+    kind: 'numpad', answer,
+    instruction: '□に はいる かずを かこう!',
+    prompt: `<span class="bignum">${n} = ${disp}</span>`,
+    hint: `${n}は <b>${h * 100}</b> と <b>${t * 10}</b> と <b>${o}</b> を あわせた かずだよ。`,
+  };
+}
+
+/* =========================================================
+   モード2: 10の まとまり (相対的な大きさ)
+   ========================================================= */
+function tensBlocksHTML(k) {
+  const hund = Math.floor(k / 10), rem = k % 10;
+  let blocks = '';
+  for (let i = 0; i < hund; i++) blocks += '<div class="blk-100">100</div>';
+  for (let i = 0; i < rem; i++) blocks += '<div class="blk-10"></div>';
+  return `<div class="hint-blocks">${blocks}</div>
+    <div style="font-size:14px;color:var(--ink-soft)">🟧=100 (10が10こ) &nbsp; 🟦のぼう=10</div>`;
+}
+function genMatomari() {
+  const ks = shuffle([rnd(11, 19), rnd(21, 49), rnd(51, 79), rnd(81, 99), rnd(2, 9) * 10 + rnd(1, 9)]).slice(0, 5);
+  return ks.map((k, i) => (i % 2 === 0 ? matomariA(k) : matomariB(k)));
+}
+function matomariA(k) { // N は 10を□こ
+  const n = k * 10;
+  const hund = Math.floor(k / 10), rem = k % 10;
+  return {
+    kind: 'numpad', answer: k,
+    instruction: 'かんがえてみよう!',
+    prompt: `<span class="bignum">${n}</span> は、<b>10</b>を <span class="blankbox">なんこ</span> あつめた かず?`,
+    hint: `<b>100は 10が10こ</b> だよ。<br>${hund * 100}は 10が <b>${hund * 10}こ</b>、${rem > 0 ? `${rem * 10}は 10が <b>${rem}こ</b>。` : ''}あわせて なんこかな?${tensBlocksHTML(k)}`,
+  };
+}
+function matomariB(k) { // 10をKこ → N
+  const n = k * 10;
+  const tens = Math.floor(k / 10) * 10, rem = k % 10;
+  return {
+    kind: 'numpad', answer: n,
+    instruction: 'かんがえてみよう!',
+    prompt: `<b>10</b>を <span class="bignum" style="color:var(--secondary-dark)">${k}こ</span> あつめた かずは いくつ?`,
+    hint: `10が <b>${tens}こ</b>で ${tens * 10}、10が <b>${rem}こ</b>で ${rem * 10}。あわせて いくつかな?${tensBlocksHTML(k)}`,
+  };
+}
+
+/* =========================================================
+   モード3: かずの ならび (数直線・系列)
+   ========================================================= */
+function genNarabi() {
+  return shuffle([narabiSeq(10), narabiSeq(pick([1, 100])), narabiLine(), narabiLine(), narabiWord()]);
+}
+function narabiSeq(step) {
+  const asc = Math.random() < .65;
+  let start;
+  if (step === 10) start = rnd(asc ? 40 : 44, asc ? 96 : 99) * 10;
+  else if (step === 100) start = rnd(asc ? 1 : 5, asc ? 6 : 9) * 100;
+  else start = rnd(asc ? 195 : 200, asc ? 995 : 999);
+  if (!asc) step = -step;
+  const terms = [0, 1, 2, 3, 4].map(i => start + step * i);
+  const bi = pick([2, 3, 4, 4]); // 空欄はうしろ寄り
+  const boxes = terms.map((t, i) =>
+    i === bi ? '<span class="seq-box blank">?</span>' : `<span class="seq-box">${t}</span>`
+  ).join('<span class="seq-arrow">▶</span>');
+  const absStep = Math.abs(step);
+  return {
+    kind: 'numpad', answer: terms[bi],
+    instruction: 'かずの ならびかたを みつけて、?に はいる かずを かこう!',
+    prompt: `<div class="seq-row">${boxes}</div>`,
+    hint: `かずが <b>${absStep}ずつ ${step > 0 ? 'ふえて' : 'へって'}</b> いるよ。<br>${terms[bi - 1] !== undefined ? `${terms[bi - 1]}の つぎは、${terms[bi - 1]}より ${absStep} ${step > 0 ? '大きい' : '小さい'} かずだね。` : `${terms[bi + 1]}の まえは、${terms[bi + 1]}より ${absStep} ${step > 0 ? '小さい' : '大きい'} かずだね。`}
+      ${absStep === 10 && terms[bi] % 100 === 0 ? '<br>⚠️ 990より 10大きいかずは 1000! 十のくらいが 9のつぎは、くらいが 上がるよ。' : ''}`,
+  };
+}
+function narabiLine() {
+  const base = rnd(3, 90) * 10; // base〜base+100 を10きざみ
+  const qi = pick([1, 2, 3, 4, 6, 7, 8, 9]);
+  const answer = base + qi * 10;
+  const W = 640, x0 = 50, dx = (W - 100) / 10;
+  let ticks = '';
+  for (let i = 0; i <= 10; i++) {
+    const x = x0 + dx * i;
+    const major = i === 0 || i === 5 || i === 10;
+    ticks += `<line x1="${x}" y1="${major ? 28 : 36}" x2="${x}" y2="60" stroke="#4A3B32" stroke-width="${major ? 3 : 2}"/>`;
+    if (major) ticks += `<text x="${x}" y="88" text-anchor="middle" font-size="22" font-weight="bold" fill="#4A3B32">${base + i * 10}</text>`;
+    if (i === qi) ticks += `<rect x="${x - 22}" y="66" width="44" height="34" rx="8" fill="#FFF3F8" stroke="#FF6FA5" stroke-width="3" stroke-dasharray="6 4"/><text x="${x}" y="91" text-anchor="middle" font-size="22" font-weight="bold" fill="#FF6FA5">?</text>`;
+  }
+  return {
+    kind: 'numpad', answer,
+    instruction: 'かずのせん(数直線)の ?の かずを かこう!',
+    prompt: `<svg viewBox="0 0 ${W} 110" style="width:100%;max-width:600px"><line x1="${x0 - 20}" y1="60" x2="${W - 30}" y2="60" stroke="#4A3B32" stroke-width="3"/><polygon points="${W - 30},60 ${W - 42},53 ${W - 42},67" fill="#4A3B32"/>${ticks}</svg>`,
+    hint: `<b>1めもりは 10</b> だよ。${base}から 10ずつ かぞえてみよう!<br>${base}、${base + 10}、${base + 20}…と ゆびで たどって いくと ?に つくよ。`,
+  };
+}
+function narabiWord() {
+  const patterns = [
+    { p: '<b>1000</b>より <b>100</b> <ruby>小<rt>ちい</rt></ruby>さい かず', a: 900, h: '1000は 100が10こ。そこから 100を 1こ とると、100が 9こに なるね。' },
+    { p: '<b>1000</b>より <b>10</b> <ruby>小<rt>ちい</rt></ruby>さい かず', a: 990, h: '1000は 10が100こ。10を 1こ とると、10が 99こ。990だね。' },
+    { p: '<b>1000</b>より <b>1</b> <ruby>小<rt>ちい</rt></ruby>さい かず', a: 999, h: '999の つぎの かずが 1000だよ。' },
+    { p: '<b>990</b>より <b>10</b> <ruby>大<rt>おお</rt></ruby>きい かず', a: 1000, h: '990、そして 10ふえると…くらいが 上がって 1000に なるよ!' },
+    { p: '<b>900</b>より <b>100</b> <ruby>大<rt>おお</rt></ruby>きい かず', a: 1000, h: '100が 9こと あと1こで 10こ。100が10こで 1000だよ!' },
+  ];
+  const sel = pick(patterns);
+  return {
+    kind: 'numpad', answer: sel.a,
+    instruction: 'よんで かんがえよう!',
+    prompt: `<div style="font-size:24px">${sel.p}は?</div>`,
+    hint: sel.h,
+  };
+}
+
+/* =========================================================
+   モード4: どっちが 大きい? (不等号・等号)
+   ========================================================= */
+function signOf(a, b) { return a > b ? '>' : a < b ? '<' : '='; }
+function genKurabe() {
+  const qs = [];
+  // 数どうし 3問 (ひっかけパターン)
+  { // 百のくらいがちがう (489 vs 504 タイプ)
+    const h = rnd(1, 8);
+    const a = h * 100 + rnd(6, 9) * 10 + rnd(1, 9);
+    const b = (h + 1) * 100 + rnd(0, 2) * 10 + rnd(0, 9);
+    qs.push(kurabeNum(...(Math.random() < .5 ? [a, b] : [b, a])));
+  }
+  { // 百のくらいがおなじ、十のくらいでくらべる
+    const h = rnd(1, 9); const t1 = rnd(0, 9); let t2 = rnd(0, 9);
+    while (t2 === t1) t2 = rnd(0, 9);
+    qs.push(kurabeNum(h * 100 + t1 * 10 + rnd(0, 9), h * 100 + t2 * 10 + rnd(0, 9)));
+  }
+  { // 一のくらいまでおなじ勝負
+    const h = rnd(1, 9), t = rnd(0, 9); const o1 = rnd(0, 9); let o2 = rnd(0, 9);
+    while (o2 === o1) o2 = rnd(0, 9);
+    qs.push(kurabeNum(h * 100 + t * 10 + o1, h * 100 + t * 10 + o2));
+  }
+  // 数と式 2問 (1問は = になりやすく)
+  qs.push(kurabeExpr(pick([-20, -10, 10, 20])));
+  qs.push(kurabeExpr(pick([0, 0, -10, 10])));
+  return shuffle(qs);
+}
+function kurabeNum(a, b) {
+  return {
+    kind: 'signs', answer: signOf(a, b),
+    instruction: 'どっちが 大きい? >・=・< から えらぼう!',
+    prompt: `<div class="vs-row"><span class="bignum">${a}</span><span class="vs-mark">?</span><span class="bignum">${b}</span></div>`,
+    hint: `くらべるときは <b>大きい くらいから</b> じゅんばんに!<br>
+      ① 百のくらい: ${Math.floor(a / 100)} と ${Math.floor(b / 100)} ${Math.floor(a / 100) === Math.floor(b / 100) ? '→ おなじ!<br>② 十のくらい: ' + (Math.floor(a / 10) % 10) + ' と ' + (Math.floor(b / 10) % 10) + (Math.floor(a / 10) % 10 === Math.floor(b / 10) % 10 ? ' → おなじ!<br>③ 一のくらい: ' + a % 10 + ' と ' + b % 10 + ' で くらべよう!' : ' で くらべよう!') : ' で くらべられるよ!'}<br>
+      くちを あけている ほうが 大きいかず。<b>大きい${signOf(a,b)==='>' ? '' : ''}くち パックン🐊</b>だよ。`,
+  };
+}
+function kurabeExpr(diff) {
+  // 左: 数, 右: 式 (たし算)。diff = 左 - 右のけっか
+  const tens = Math.random() < .5;
+  let x, y;
+  if (tens) { x = rnd(3, 9) * 10; y = rnd(3, 9) * 10; }
+  else { x = rnd(1, 5) * 100; y = rnd(1, 4) * 100; }
+  const val = x + y;
+  const left = val + diff;
+  if (left <= 0) return kurabeExpr(Math.abs(diff));
+  return {
+    kind: 'signs', answer: signOf(left, val),
+    instruction: 'どっちが 大きい? >・=・< から えらぼう!',
+    prompt: `<div class="vs-row"><span class="bignum">${left}</span><span class="vs-mark">?</span><span class="bignum">${x} + ${y}</span></div>`,
+    hint: `まず みぎがわを けいさんしよう!<br><b>${x} + ${y} = ${val}</b> だね。<br>${left} と ${val} を くらべると どうかな?${left === val ? '<br>おなじ 大きさのときは <b>=</b> を つかうよ!' : ''}`,
+  };
+}
+
+/* =========================================================
+   モード5: けいさん チャレンジ (何十・何百の計算)
+   ========================================================= */
+function genKeisan() {
+  const qs = [];
+  { // 何十+何十 (くり上がり) ×2
+    for (let i = 0; i < 2; i++) {
+      const a = rnd(5, 9) * 10, b = rnd(11 - a / 10, 9) * 10;
+      qs.push(keisanQ(a, b, '+', `10の まとまりで かんがえよう!<br>${a}は 10が <b>${a / 10}こ</b>、${b}は 10が <b>${b / 10}こ</b>。<br>あわせて 10が <b>${(a + b) / 10}こ</b>で いくつかな?`));
+    }
+  }
+  { // 何百+何百
+    const a = rnd(1, 5) * 100, b = rnd(1, Math.min(9, 10 - a / 100)) * 100;
+    qs.push(keisanQ(a, b, '+', `100の まとまりで かんがえよう!<br>${a}は 100が <b>${a / 100}こ</b>、${b}は 100が <b>${b / 100}こ</b>。<br>あわせて 100が <b>${(a + b) / 100}こ</b>で いくつかな?`));
+  }
+  { // 1000-何百
+    const b = rnd(1, 9) * 100;
+    qs.push(keisanQ(1000, b, '-', `1000は 100が <b>10こ</b>。<br>${b}は 100が <b>${b / 100}こ</b>。<br>10こから ${b / 100}こ とると、100が なんこ のこるかな?`));
+  }
+  { // 何十-何十 (くり下がり)
+    const a = rnd(11, 17) * 10, b = rnd(a / 10 - 9, 9) * 10;
+    qs.push(keisanQ(a, b, '-', `10の まとまりで かんがえよう!<br>${a}は 10が <b>${a / 10}こ</b>、${b}は 10が <b>${b / 10}こ</b>。<br>${a / 10}こから ${b / 10}こ とると、10が なんこ のこるかな?`));
+  }
+  return shuffle(qs);
+}
+function keisanQ(a, b, op, hint) {
+  const answer = op === '+' ? a + b : a - b;
+  return {
+    kind: 'numpad', answer,
+    instruction: 'けいさんしよう!',
+    prompt: `<span class="bignum">${a} ${op === '+' ? '+' : '−'} ${b} = <span class="blankbox">□</span></span>`,
+    hint,
+  };
+}
+
+/* =========================================================
+   モード6: ただしいのは だれ? (数のいろいろな見方)
+   ========================================================= */
+const FRIENDS = [
+  { emoji: '🐰', name: 'うさぴょん' },
+  { emoji: '🐻', name: 'くまきち' },
+  { emoji: '🐱', name: 'にゃんた' },
+  { emoji: '🐶', name: 'わんこ' },
+];
+function genDare() {
+  const qs = [];
+  const used = new Set();
+  while (qs.length < 4) {
+    const h = rnd(1, 9), t = rnd(1, 9);
+    const n = h * 100 + t * 10;
+    if (used.has(n)) continue;
+    used.add(n);
+    qs.push(dareQ(n, h, t));
+  }
+  return qs;
+}
+function dareQ(n, h, t) {
+  const k = n / 10;
+  const truePool = [
+    { label: `${n + 10}より 10 小さい かず`, ex: `${n + 10}より 10小さいのは ${n}。○だね!` },
+    { label: `${n - 10}より 10 大きい かず`, ex: `${n - 10}より 10大きいのは ${n}。○だね!` },
+    { label: `${h * 100}と ${t * 10}を あわせた かず`, ex: `${h * 100}と ${t * 10}で ${n}。○だね!` },
+    { label: `10を ${k}こ あつめた かず`, ex: `10が ${k}こで ${n}。○だね!` },
+  ];
+  if (n + 100 <= 1000) truePool.push({ label: `${n + 100}より 100 小さい かず`, ex: `${n + 100}より 100小さいのは ${n}。○だね!` });
+  // 1000をこえる数が文やヒントに出ないものだけ使う(未習の範囲を出さない)
+  const falsePool = [
+    { label: `10を ${t * 10}こ あつめた かず`, ex: `10が ${t * 10}こだと ${t * 100}に なっちゃう。10が ${k}こで ${n} だよ。` },
+    { label: `${h * 100}と ${t}を あわせた かず`, ex: `${h * 100}と ${t}だと ${h * 100 + t}。${t}じゃなくて ${t * 10}だね。` },
+  ];
+  if (n + 20 <= 1000) falsePool.push({ label: `${n + 10}より 10 大きい かず`, ex: `${n + 10}より 10大きいのは ${n + 20}。${n}じゃ ないね。` });
+  if ((h + 1) * 100 + t * 10 <= 1000) falsePool.push({ label: `${(h + 1) * 100}より ${t * 10} 大きい かず`, ex: `${(h + 1) * 100}より ${t * 10}大きいのは ${(h + 1) * 100 + t * 10}。${n}は ${(h + 1) * 100}より <b>小さい</b> かずだよ。` });
+  if ((k + 10) * 10 <= 1000) falsePool.push({ label: `10を ${k + 10}こ あつめた かず`, ex: `10が ${k + 10}こだと ${(k + 10) * 10}に なっちゃうよ。` });
+  const trues = shuffle(truePool).slice(0, 2).map(o => ({ ...o, correct: true }));
+  const falses = shuffle(falsePool).slice(0, 2).map(o => ({ ...o, correct: false }));
+  const options = shuffle([...trues, ...falses]).map((o, i) => ({ ...o, friend: FRIENDS[i] }));
+  const answerSet = options.map((o, i) => o.correct ? i : -1).filter(i => i >= 0);
+  return {
+    kind: 'multi', options, answerSet,
+    instruction: `<span class="bignum" style="font-size:34px;color:var(--purple-dark)">${n}</span> の ことを ただしく いっているのは だれ? <b>ふたり</b> えらぼう!`,
+    prompt: '',
+    hint: options.map(o => `${o.friend.emoji} ${o.correct ? '⭕' : '❌'} ${o.ex}`).join('<br>'),
+  };
+}
+
+/* =========================================================
+   モード7: あてはまる かず (条件に合う数)
+   ========================================================= */
+function genAteru() {
+  return [ateruDigit(), ateruChoice(), ateruDigit(), ateruChoice()];
+}
+function ateruDigit() {
+  const a = rnd(1, 9), c = rnd(0, 9);
+  const gt = Math.random() < .5;
+  const t0 = gt ? rnd(6, 8) : rnd(2, 4);
+  const m = a * 100 + t0 * 10 + c;
+  const answerSet = [];
+  for (let d = 0; d <= 9; d++) {
+    const v = a * 100 + d * 10 + c;
+    if (gt ? v > m : v < m) answerSet.push(d);
+  }
+  const dEx = gt ? t0 + 1 : t0 - 1;
+  return {
+    kind: 'digits', answerSet,
+    instruction: '□に はいる かずを <b>ぜんぶ</b> えらぼう!',
+    prompt: `<span class="bignum">${a}<span class="blankbox">□</span>${c} ${gt ? '&gt;' : '&lt;'} ${m}</span>`,
+    hint: `百のくらいと 一のくらいは おなじだから、<b>十のくらい</b>で きまるよ!<br>
+      □に ${t0}を いれると ${m}。${m}${gt ? '>' : '<'}${m} には ならないから ${t0}は ❌。<br>
+      □に ${dEx}を いれると ${a * 100 + dEx * 10 + c}。これは ${m}より ${gt ? '大きい' : '小さい'}から ⭕!<br>
+      ほかにも あるかな? <b>ぜんぶ</b> さがそう!`,
+  };
+}
+function ateruChoice() {
+  const H = rnd(2, 8) * 100;
+  const r = pick([30, 40, 50]);
+  const gt = Math.random() < .5;
+  const n = H + r;
+  let choices, answerSet;
+  if (gt) { // n > H + □ → □ < r
+    choices = [r - 20, r - 10, r, r + 10];
+    answerSet = [0, 1];
+  } else { // n < H + □ → □ > r
+    choices = [r - 10, r, r + 10, r + 20];
+    answerSet = [2, 3];
+  }
+  const options = choices.map(v => ({ label: v }));
+  const checks = choices.map(v =>
+    `${H}+${v}=${H + v} → ${n} ${gt ? '>' : '<'} ${H + v} は ${(gt ? n > H + v : n < H + v) ? '⭕' : '❌'}`).join('<br>');
+  return {
+    kind: 'multi', options, answerSet,
+    instruction: '□に あてはまる かずを <b>ぜんぶ</b> えらぼう!',
+    prompt: `<span class="bignum">${n} ${gt ? '&gt;' : '&lt;'} ${H} + <span class="blankbox">□</span></span>`,
+    hint: `ひとつずつ けいさんして たしかめよう!<br>${checks}`,
+  };
+}
+
+/* =========================================================
+   モード8: 金貨めいろ (ぴったり100まい)
+   ========================================================= */
+const MAZE_STAGES = [
+  { cells: [['S', 30, 30], [20, 40, 30], [50, 30, 'G']] },   // ルート3本
+  { cells: [['S', 20, 30], [30, 50, 20], [10, 40, 'G']] },   // ルート1本
+  { cells: [['S', 10, 30, 20], [30, 20, 40, 10], [20, 50, 30, 'G']] }, // 4れつ・ルート2本
+];
+let maze = null;
+
+function startMaze() {
+  playSound('tap');
+  maze = { stage: 0, stars: 0 };
+  loadMazeStage();
+}
+function loadMazeStage() {
+  const st = MAZE_STAGES[maze.stage];
+  const rows = st.cells.length, cols = st.cells[0].length;
+  let start;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (st.cells[r][c] === 'S') start = [r, c];
+  maze.rows = rows; maze.cols = cols; maze.cells = st.cells;
+  maze.cur = start; maze.path = [{ r: start[0], c: start[1], add: 0 }];
+  maze.total = 0; maze.done = false;
+  renderMaze('スタートから となりの へやへ すすもう!');
+}
+function mazeVisited(r, c) { return maze.path.some(p => p.r === r && p.c === c); }
+function mazeAdjacent(r, c) {
+  const [cr, cc] = maze.cur;
+  return Math.abs(cr - r) + Math.abs(cc - c) === 1;
+}
+function renderMaze(msg, over) {
+  const dots = MAZE_STAGES.map((_, i) =>
+    `<div class="q-dot ${i < maze.stage ? 'done' : i === maze.stage ? 'now' : ''}"></div>`).join('');
+  let grid = '';
+  for (let r = 0; r < maze.rows; r++) for (let c = 0; c < maze.cols; c++) {
+    const v = maze.cells[r][c];
+    const isCur = maze.cur[0] === r && maze.cur[1] === c;
+    const visited = mazeVisited(r, c);
+    const reachable = !maze.done && !visited && mazeAdjacent(r, c);
+    let cls = 'maze-room';
+    if (v === 'S') cls += ' start';
+    if (v === 'G') cls += ' goal';
+    if (visited) cls += ' visited';
+    if (isCur) cls += ' current';
+    if (reachable) cls += ' reachable';
+    let inner;
+    if (v === 'S') inner = `<div>🚩</div><div>スタート</div>`;
+    else if (v === 'G') inner = `<div>🏁</div><div>ゴール</div>`;
+    else inner = `<div class="room-coin">💰${v}</div><div style="font-size:12px">まい</div>`;
+    if (isCur && v !== 'S' && v !== 'G') inner = `<div>🚶</div><div style="font-size:13px">💰${v}まい</div>`;
+    else if (isCur && v === 'S') inner = `<div>🚶</div><div>スタート</div>`;
+    grid += `<button class="${cls}" ${reachable ? `onclick="mazeMove(${r},${c})"` : 'disabled'}>${inner}</button>`;
+  }
+  const pct = Math.min(100, maze.total);
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    <div class="quiz-head">
+      <button class="back-btn" onclick="showHome()">← もどる</button>
+      <div class="quiz-title">💰 <ruby>金貨<rt>きんか</rt></ruby>めいろ</div>
+      <div class="q-progress">${dots}</div>
+    </div>
+    <div class="q-card">
+      <div class="q-instruction">とおった へやの <ruby>金貨<rt>きんか</rt></ruby>を あつめて、<b>ぴったり100まい</b>で ゴールしよう!<br><span style="font-size:13px">(いちど とおった へやには もどれないよ)</span></div>
+      <div class="maze-status">
+        <span>💰 <b style="font-size:22px;${maze.total > 100 ? 'color:var(--ng)' : ''}">${maze.total}</b> まい</span>
+        <div class="coin-bar-wrap"><div class="coin-bar ${maze.total > 100 ? 'over' : ''}" style="width:${pct}%"></div></div>
+        <span style="color:var(--ink-soft);font-size:14px">めざせ100</span>
+      </div>
+      <div class="maze-grid" style="grid-template-columns:repeat(${maze.cols},auto)">${grid}</div>
+      <div class="maze-msg ${over ? 'over' : ''}">${msg || ''}</div>
+      <div class="maze-btns">
+        <button class="btn ghost" onclick="mazeUndo()" ${maze.path.length <= 1 || maze.done ? 'disabled' : ''}>↩️ ひとつ もどる</button>
+        <button class="btn ghost" onclick="loadMazeStage()">🔄 さいしょから</button>
+      </div>
+    </div>`;
+}
+function mazeMove(r, c) {
+  const v = maze.cells[r][c];
+  maze.cur = [r, c];
+  if (v === 'G') {
+    maze.path.push({ r, c, add: 0 });
+    maze.done = true;
+    if (maze.total === 100) {
+      maze.stars++;
+      playSound('fanfare');
+      renderMaze('');
+      const last = maze.stage === MAZE_STAGES.length - 1;
+      const ov = document.createElement('div');
+      ov.className = 'fx-overlay';
+      ov.innerHTML = `
+        <div class="fx-circle">🎉</div>
+        <div class="fx-praise">ぴったり100まい! すごい!</div>
+        <div class="fx-stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+        <div style="margin-top:18px"><button class="btn ok-btn" style="font-size:20px" id="maze-next">${last ? 'けっかを みる 🏆' : 'つぎの めいろへ ▶'}</button></div>`;
+      document.body.appendChild(ov);
+      document.getElementById('maze-next').onclick = () => {
+        ov.remove();
+        if (last) showMazeResult();
+        else { maze.stage++; loadMazeStage(); }
+      };
+    } else {
+      playSound('wrong');
+      const d = maze.total - 100;
+      renderMaze(`きんかは ${maze.total}まい… ${d > 0 ? `100より ${d}まい おおいよ` : `あと ${-d}まい たりないよ`}。「さいしょから」で べつの みちを ためそう!`, true);
+    }
+    return;
+  }
+  playSound('coin');
+  maze.total += v;
+  maze.path.push({ r, c, add: v });
+  if (maze.total > 100) {
+    renderMaze('あっ、100まいを こえちゃった! 「ひとつ もどる」で もどろう!', true);
+  } else if (maze.total === 100) {
+    renderMaze('ぴったり100まい! このまま ゴールへ いけるかな?');
+  } else {
+    renderMaze(`あと ${100 - maze.total}まいで 100まいだよ!`);
+  }
+}
+function mazeUndo() {
+  if (maze.path.length <= 1) return;
+  playSound('tap');
+  const last = maze.path.pop();
+  maze.total -= last.add;
+  const prev = maze.path[maze.path.length - 1];
+  maze.cur = [prev.r, prev.c];
+  renderMaze('ひとつ もどったよ。');
+}
+function showMazeResult() {
+  saveBest('maze', maze.stars);
+  playSound('fanfare');
+  app.innerHTML = `
+    ${soundToggleHTML()}
+    <div class="result-card">
+      <div style="font-size:50px">💰</div>
+      <h2><ruby>金貨<rt>きんか</rt></ruby>めいろ クリア!</h2>
+      <div class="result-stars">${'⭐'.repeat(maze.stars)}</div>
+      <div class="result-msg">🏆 ${maze.stars}つの めいろを ぜんぶ といたね! きみは めいろマスター!</div>
+      <div class="result-btns">
+        <button class="btn teal" onclick="startMaze()">🔁 もういちど</button>
+        <button class="btn" onclick="showHome()">🏠 ホームへ</button>
+      </div>
+    </div>`;
+}
+
+/* ---------- 起動 ---------- */
+showHome();
+</script>
+</body>
+</html>
