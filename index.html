@@ -85,6 +85,47 @@
     width: 46px; height: 46px; font-size: 22px; cursor: pointer; box-shadow: var(--shadow);
   }
 
+  /* ===== ステージ解放システム ===== */
+  .progress-strip { display: flex; justify-content: center; gap: 6px; margin: 0 auto 16px; flex-wrap: wrap; }
+  .ps-cell {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--card);
+    box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center;
+    font-size: 19px; position: relative;
+  }
+  .ps-cell.cleared { background: var(--star); }
+  .ps-cell.cleared .ps-check { position: absolute; bottom: -5px; right: -5px; font-size: 14px; }
+  .ps-cell.locked { filter: grayscale(1); opacity: .45; font-size: 16px; }
+  .mode-card { position: relative; }
+  .mode-card.locked { filter: grayscale(.85); opacity: .6; }
+  .mode-card.locked .m-emoji { font-size: 34px; }
+  .badge {
+    position: absolute; top: -9px; right: -6px; color: #fff; font-size: 11px;
+    font-weight: bold; padding: 4px 9px; border-radius: 999px; box-shadow: var(--shadow);
+  }
+  .badge.cleared { background: var(--ok); }
+  .badge.now { background: var(--pink); animation: badge-pulse .9s ease infinite alternate; }
+  @keyframes badge-pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
+  .goal-banner {
+    background: #F3EDFF; border: 2px dashed var(--purple); color: var(--purple-dark);
+    border-radius: 14px; padding: 8px 12px; font-size: 14px; font-weight: bold;
+    text-align: center; margin-bottom: 10px;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 999px;
+    font-weight: bold; font-size: 15px; z-index: 200; animation: fade-in .2s; white-space: nowrap;
+  }
+  .reset-link {
+    display: block; margin: 28px auto 0; background: none; border: none;
+    color: var(--ink-soft); text-decoration: underline; font-family: inherit;
+    font-size: 13px; cursor: pointer;
+  }
+  .unlock-card {
+    background: var(--card); border-radius: 24px; padding: 24px 26px; text-align: center;
+    box-shadow: 0 10px 30px rgba(120, 80, 40, .25); max-width: 340px; margin: 0 14px;
+    animation: pop-in .45s cubic-bezier(.2, 2, .4, 1);
+  }
+
   /* ===== クイズ画面 ===== */
   .quiz-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-right: 48px; }
   .back-btn {
@@ -324,6 +365,34 @@ function saveBest(modeId, stars) {
   if ((rec[modeId] || 0) < stars) { rec[modeId] = stars; localStorage.setItem('kazu1000-stars', JSON.stringify(rec)); }
 }
 
+/* ---------- ステージ解放 ---------- */
+const CLEAR_STARS = 3; // クイズ系モードのクリア条件: ⭐3こ(初回正解3問)
+function loadCleared() {
+  try { return new Set(JSON.parse(localStorage.getItem('kazu1000-cleared') || '[]')); } catch (e) { return new Set(); }
+}
+function saveCleared(set) { localStorage.setItem('kazu1000-cleared', JSON.stringify([...set])); }
+function markCleared(id) { const s = loadCleared(); s.add(id); saveCleared(s); }
+function isCleared(id) { return loadCleared().has(id); }
+function isUnlocked(id) {
+  const order = Object.keys(MODES);
+  const i = order.indexOf(id);
+  return i === 0 || isCleared(id) || isCleared(order[i - 1]);
+}
+function nextModeId(id) {
+  const order = Object.keys(MODES);
+  return order[order.indexOf(id) + 1] || null;
+}
+// 旧バージョンからの引きつぎ: クリア記録が無くスター記録だけあるとき、条件をみたすモードをクリア済みにする
+function migrateCleared() {
+  if (localStorage.getItem('kazu1000-cleared') !== null) return;
+  const rec = loadStars();
+  const s = new Set();
+  for (const id of Object.keys(MODES)) {
+    if ((rec[id] || 0) >= (id === 'maze' ? 1 : CLEAR_STARS)) s.add(id);
+  }
+  if (s.size) saveCleared(s);
+}
+
 /* =========================================================
    モード定義
    ========================================================= */
@@ -347,27 +416,87 @@ const MODE_NAME_HTML = {
    ========================================================= */
 function showHome() {
   const rec = loadStars();
+  const cleared = loadCleared();
   let total = 0;
   Object.values(rec).forEach(v => total += v);
-  const cards = Object.entries(MODES).map(([id, m]) => {
+  const order = Object.keys(MODES);
+  const clearedCount = order.filter(id => cleared.has(id)).length;
+  const strip = order.map(id => {
+    const m = MODES[id];
+    if (cleared.has(id)) return `<div class="ps-cell cleared">${m.emoji}<span class="ps-check">✅</span></div>`;
+    if (isUnlocked(id)) return `<div class="ps-cell">${m.emoji}</div>`;
+    return `<div class="ps-cell locked">🔒</div>`;
+  }).join('');
+  const cards = order.map(id => {
+    const m = MODES[id];
+    const name = MODE_NAME_HTML[id] || m.name;
+    if (!isUnlocked(id)) {
+      return `<button class="mode-card locked" onclick="lockedTap(this)">
+        <div class="m-emoji">🔒</div>
+        <div class="m-name">${name}</div>
+        <div class="m-stars" style="color:var(--ink-soft)">ロックちゅう</div>
+      </button>`;
+    }
     const got = rec[id] || 0;
     const starStr = got > 0 ? '★'.repeat(got) + '<span style="color:#E8DCC8">' + '★'.repeat(m.max - got) + '</span>' : '<span style="color:#E8DCC8">' + '★'.repeat(m.max) + '</span>';
-    return `<button class="mode-card" onclick="startMode('${id}')">
+    const badge = cleared.has(id) ? '<div class="badge cleared">たっせい!</div>' : '<div class="badge now">いまここ!</div>';
+    return `<button class="mode-card" onclick="startMode('${id}')">${badge}
       <div class="m-emoji">${m.emoji}</div>
-      <div class="m-name">${MODE_NAME_HTML[id] || m.name}</div>
+      <div class="m-name">${name}</div>
       <div class="m-stars">${starStr}</div>
     </button>`;
   }).join('');
   app.innerHTML = `
     ${soundToggleHTML()}
     <h1 class="home-title">🏰 1000までのかず だいぼうけん</h1>
-    <p class="home-sub">すきな ぼうけんを えらんでね!</p>
-    <div class="total-stars">⭐ あつめた スター: <b>${total}</b> こ</div>
-    <div class="mode-grid">${cards}</div>`;
+    <p class="home-sub">ステージを クリアして つぎの ぼうけんを あけよう!</p>
+    <div class="total-stars">🗺️ クリア: <b>${clearedCount}</b>/${order.length} &nbsp;|&nbsp; ⭐ スター: <b>${total}</b>こ</div>
+    <div class="progress-strip">${strip}</div>
+    <div class="mode-grid">${cards}</div>
+    <button class="reset-link" onclick="confirmReset()">🗑 きろくを けして さいしょから あそぶ</button>`;
   window.scrollTo(0, 0);
 }
 
+function lockedTap(el) {
+  playSound('wrong');
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+  showToast('🔒 まえの ステージを クリアすると あくよ!');
+}
+function showToast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function confirmReset() {
+  playSound('tap');
+  const ov = document.createElement('div');
+  ov.className = 'fx-overlay';
+  ov.innerHTML = `<div class="unlock-card">
+    <div style="font-size:44px">🗑</div>
+    <div style="font-size:18px;font-weight:bold;margin:10px 0">きろくを ぜんぶ けして<br>さいしょから あそぶ?</div>
+    <div style="font-size:13px;color:var(--ink-soft);margin-bottom:14px">あつめた ⭐と クリアの きろくが きえるよ</div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn pink" onclick="resetAll()">けして さいしょから</button>
+      <button class="btn ghost" onclick="this.closest('.fx-overlay').remove()">やめる</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function resetAll() {
+  localStorage.removeItem('kazu1000-stars');
+  localStorage.removeItem('kazu1000-cleared');
+  document.querySelectorAll('.fx-overlay').forEach(o => o.remove());
+  playSound('tap');
+  showHome();
+}
+
 function startMode(id) {
+  if (!isUnlocked(id)) return;
   playSound('tap');
   if (id === 'maze') { startMaze(); return; }
   quiz = { modeId: id, qs: MODES[id].gen(), i: 0, stars: 0, firstTry: true };
@@ -398,9 +527,12 @@ function renderQuestion() {
   else if (q.kind === 'signs') answerUI = signsHTML();
   else if (q.kind === 'digits') answerUI = digitsHTML(q);
   else if (q.kind === 'multi') answerUI = multiHTML(q);
+  const goalBanner = isCleared(quiz.modeId) ? ''
+    : `<div class="goal-banner">🔑 ⭐を ${CLEAR_STARS}こ あつめると つぎの ステージが あくよ!</div>`;
   app.innerHTML = `
     ${soundToggleHTML()}
     ${quizHead()}
+    ${goalBanner}
     <div class="q-card" id="qcard">
       <div class="q-instruction">${q.instruction}</div>
       <div class="q-prompt">${q.prompt}</div>
@@ -525,18 +657,23 @@ function showCorrect(next) {
 function showResult() {
   const m = MODES[quiz.modeId];
   saveBest(quiz.modeId, quiz.stars);
+  const clearedNow = !isCleared(quiz.modeId) && quiz.stars >= CLEAR_STARS;
+  if (clearedNow) markCleared(quiz.modeId);
   const full = quiz.stars >= quiz.qs.length;
   if (full || quiz.stars >= quiz.qs.length - 1) playSound('fanfare'); else playSound('correct');
   const starStr = '⭐'.repeat(quiz.stars) + '<span style="opacity:.25">⭐</span>'.repeat(quiz.qs.length - quiz.stars);
-  const msg = full ? '🏆 パーフェクト! きみは かずの たつじん!'
+  let msg = full ? '🏆 パーフェクト! きみは かずの たつじん!'
     : quiz.stars >= quiz.qs.length - 1 ? '🎉 すごい! あとちょっとで パーフェクト!'
     : quiz.stars >= 2 ? '💪 よく がんばったね!'
     : '🌱 だいじょうぶ! もういちど チャレンジしてみよう!';
+  if (!isCleared(quiz.modeId)) {
+    msg += `<div style="font-size:15px;margin-top:10px;color:var(--purple-dark)">🔑 ⭐を ${CLEAR_STARS}こ あつめると つぎの ステージが あくよ!</div>`;
+  }
   app.innerHTML = `
     ${soundToggleHTML()}
     <div class="result-card">
       <div style="font-size:50px">${m.emoji}</div>
-      <h2>${MODE_NAME_HTML[quiz.modeId] || m.name} クリア!</h2>
+      <h2>${MODE_NAME_HTML[quiz.modeId] || m.name} おわり!</h2>
       <div class="result-stars">${starStr}</div>
       <div class="result-msg">${msg}</div>
       <div class="result-btns">
@@ -544,6 +681,39 @@ function showResult() {
         <button class="btn" onclick="showHome()">🏠 ホームへ</button>
       </div>
     </div>`;
+  if (clearedNow) setTimeout(() => showUnlockPopup(quiz.modeId), 700);
+}
+
+/* ステージクリア → つぎのステージ解放ポップアップ */
+function showUnlockPopup(clearedId) {
+  playSound('fanfare');
+  const nextId = nextModeId(clearedId);
+  const ov = document.createElement('div');
+  ov.className = 'fx-overlay';
+  if (nextId && !isCleared(nextId)) {
+    const nm = MODES[nextId];
+    ov.innerHTML = `<div class="unlock-card">
+      <div style="font-size:56px">🔓</div>
+      <div class="fx-praise" style="font-size:26px;margin-top:0">ステージクリア!</div>
+      <div style="font-size:17px;font-weight:bold;margin:8px 0">つぎの ステージが あいたよ!</div>
+      <div style="font-size:46px;margin:4px 0">${nm.emoji}</div>
+      <div style="font-weight:bold;font-size:19px;margin-bottom:16px">${MODE_NAME_HTML[nextId] || nm.name}</div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn ok-btn" onclick="this.closest('.fx-overlay').remove();startMode('${nextId}')">あそんでみる ▶</button>
+        <button class="btn ghost" onclick="this.closest('.fx-overlay').remove();showHome()">🏠 ホームへ</button>
+      </div>
+    </div>`;
+  } else {
+    ov.innerHTML = `<div class="unlock-card">
+      <div style="font-size:56px">🔓</div>
+      <div class="fx-praise" style="font-size:26px;margin-top:0">ステージクリア!</div>
+      <div class="fx-stars"><span>⭐</span><span>🎉</span><span>⭐</span></div>
+      <div style="margin-top:16px">
+        <button class="btn" onclick="this.closest('.fx-overlay').remove();showHome()">🏠 ホームへ</button>
+      </div>
+    </div>`;
+  }
+  document.body.appendChild(ov);
 }
 
 /* =========================================================
@@ -974,6 +1144,7 @@ function renderMaze(msg, over) {
       <div class="quiz-title">💰 <ruby>金貨<rt>きんか</rt></ruby>めいろ</div>
       <div class="q-progress">${dots}</div>
     </div>
+    ${isCleared('maze') ? '' : '<div class="goal-banner">🔑 ぴったり100まいの みちを 1つ みつけると ステージクリア!</div>'}
     <div class="q-card">
       <div class="q-instruction">とおった へやの <ruby>金貨<rt>きんか</rt></ruby>を あつめて、<b>ぴったり100まい</b>で ゴールしよう!<br><span style="font-size:13px">(いちど とおった へやには もどれないよ)</span></div>
       <div class="maze-status">
@@ -997,18 +1168,35 @@ function mazeMove(r, c) {
     maze.done = true;
     if (maze.total === 100) {
       maze.stars++;
+      const firstClear = !isCleared('maze');
+      if (firstClear) markCleared('maze'); // ルートを1つ みつけたら ステージクリア
       playSound('fanfare');
       renderMaze('');
       const last = maze.stage === MAZE_STAGES.length - 1;
       const ov = document.createElement('div');
       ov.className = 'fx-overlay';
-      ov.innerHTML = `
-        <div class="fx-circle">🎉</div>
-        <div class="fx-praise">ぴったり100まい! すごい!</div>
-        <div class="fx-stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
-        <div style="margin-top:18px"><button class="btn ok-btn" style="font-size:20px" id="maze-next">${last ? 'けっかを みる 🏆' : 'つぎの めいろへ ▶'}</button></div>`;
+      if (firstClear) {
+        // 金貨めいろは さいごのステージ → 全クリアのおいわい
+        ov.innerHTML = `<div class="unlock-card">
+          <div style="font-size:56px">👑</div>
+          <div class="fx-praise" style="font-size:23px;margin-top:0">ぴったり100まい! ステージクリア!</div>
+          <div style="font-size:16px;font-weight:bold;margin:10px 0">8つの ぼうけんを ぜんぶ やりとげたね!<br>きみは 「かずの ゆうしゃ」だ!!</div>
+          <div class="fx-stars"><span>🎉</span><span>👑</span><span>🎉</span></div>
+          <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            ${last ? '' : '<button class="btn ok-btn" id="maze-next">ボーナスめいろへ ▶</button>'}
+            <button class="btn ghost" onclick="this.closest('.fx-overlay').remove();showHome()">🏠 ホームへ</button>
+          </div>
+        </div>`;
+      } else {
+        ov.innerHTML = `
+          <div class="fx-circle">🎉</div>
+          <div class="fx-praise">ぴったり100まい! すごい!</div>
+          <div class="fx-stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+          <div style="margin-top:18px"><button class="btn ok-btn" style="font-size:20px" id="maze-next">${last ? 'けっかを みる 🏆' : 'つぎの めいろへ ▶'}</button></div>`;
+      }
       document.body.appendChild(ov);
-      document.getElementById('maze-next').onclick = () => {
+      const nextBtn = document.getElementById('maze-next');
+      if (nextBtn) nextBtn.onclick = () => {
         ov.remove();
         if (last) showMazeResult();
         else { maze.stage++; loadMazeStage(); }
@@ -1058,6 +1246,7 @@ function showMazeResult() {
 }
 
 /* ---------- 起動 ---------- */
+migrateCleared();
 showHome();
 </script>
 </body>
